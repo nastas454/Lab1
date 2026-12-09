@@ -1,0 +1,130 @@
+# HELP python_gc_objects_collected_total Objects collected during gc
+# TYPE python_gc_objects_collected_total counter
+python_gc_objects_collected_total{generation="0"} 1023.0
+python_gc_objects_collected_total{generation="1"} 321.0
+python_gc_objects_collected_total{generation="2"} 0.0
+# HELP python_gc_objects_uncollectable_total Uncollectable objects found during GC
+# TYPE python_gc_objects_uncollectable_total counter
+python_gc_objects_uncollectable_total{generation="0"} 0.0
+python_gc_objects_uncollectable_total{generation="1"} 0.0
+python_gc_objects_uncollectable_total{generation="2"} 0.0
+# HELP python_gc_collections_total Number of times this generation was collected
+# TYPE python_gc_collections_total counter
+python_gc_collections_total{generation="0"} 75.0
+python_gc_collections_total{generation="1"} 6.0
+python_gc_collections_total{generation="2"} 0.0
+# HELP python_info Python platform information
+# TYPE python_info gauge
+python_info{implementation="CPython",major="3",minor="12",patchlevel="16",version="3.12.16"} 1.0
+# HELP process_virtual_memory_bytes Virtual memory size in bytes.
+# TYPE process_virtual_memory_bytes gauge
+process_virtual_memory_bytes 2.829312e+08
+# HELP process_resident_memory_bytes Resident memory size in bytes.
+# TYPE process_resident_memory_bytes gauge
+process_resident_memory_bytes 4.7640576e+07
+# HELP process_start_time_seconds Start time of the process since unix epoch in seconds.
+# TYPE process_start_time_seconds gauge
+process_start_time_seconds 1.79666008837e+09
+# HELP process_cpu_seconds_total Total user and system CPU time spent in seconds.
+# TYPE process_cpu_seconds_total counter
+process_cpu_seconds_total 29.36
+# HELP process_open_fds Number of open file descriptors.
+# TYPE process_open_fds gauge
+process_open_fds 12.0
+# HELP process_max_fds Maximum number of open file descriptors.
+# TYPE process_max_fds gauge
+process_max_fds 1.073741816e+09
+# HELP worker_tasks_total Tasks handled by the worker
+# TYPE worker_tasks_total counter
+worker_tasks_total{result="done"} 121.0
+worker_tasks_total{result="failed"} 0.0
+worker_tasks_total{result="lost"} 0.0
+# HELP worker_tasks_created Tasks handled by the worker
+# TYPE worker_tasks_created gauge
+worker_tasks_created{result="done"} 1.7966600897746484e+09
+worker_tasks_created{result="failed"} 1.7966600897746606e+09
+worker_tasks_created{result="lost"} 1.7966600897746694e+09
+# HELP worker_claims_total Claim attempts
+# TYPE worker_claims_total counter
+worker_claims_total{result="task"} 121.0
+worker_claims_total{result="empty"} 45817.0
+# HELP worker_claims_created Claim attempts
+# TYPE worker_claims_created gauge
+worker_claims_created{result="task"} 1.796660089774675e+09
+worker_claims_created{result="empty"} 1.7966600897746801e+09
+# HELP worker_task_duration_seconds Duration of a task step
+# TYPE worker_task_duration_seconds histogram
+worker_task_duration_seconds_bucket{le="0.001",step="claim"} 41559.0
+worker_task_duration_seconds_bucket{le="0.002",step="claim"} 45788.0
+worker_task_duration_seconds_bucket{le="0.005",step="claim"} 45891.0
+worker_task_duration_seconds_bucket{le="0.01",step="claim"} 45911.0
+worker_task_duration_seconds_bucket{le="0.02",step="claim"} 45925.0
+worker_task_duration_seconds_bucket{le="0.05",step="claim"} 45934.0
+worker_task_duration_seconds_bucket{le="0.1",step="claim"} 45938.0
+worker_task_duration_seconds_bucket{le="0.2",step="claim"} 45938.0
+worker_task_duration_seconds_bucket{le="0.5",step="claim"} 45938.0
+worker_task_duration_seconds_bucket{le="1.0",step="claim"} 45938.0
+worker_task_duration_seconds_bucket{le="2.0",step="claim"} 45938.0
+worker_task_duration_seconds_bucket{le="5.0",step="claim"} 45938.0
+worker_task_duration_seconds_bucket{le="10.0",step="claim"} 45938.0
+worker_task_duration_seconds_bucket{le="+Inf",step="claim"} 45938.0
+worker_task_duration_seconds_count{step="claim"} 45938.0
+worker_task_duration_seconds_sum{step="claim"} 34.59328552281295
+worker_task_duration_seconds_bucket{le="0.001",step="fetch"} 0.0
+worker_task_duration_seconds_bucket{le="0.002",step="fetch"} 0.0
+worker_task_duration_seconds_bucket{le="0.005",step="fetch"} 115.0
+worker_task_duration_seconds_bucket{le="0.01",step="fetch"} 117.0
+worker_task_duration_seconds_bucket{le="0.02",step="fetch"} 120.0
+worker_task_duration_seconds_bucket{le="0.05",step="fetch"} 121.0
+worker_task_duration_seconds_bucket{le="0.1",step="fetch"} 121.0
+worker_task_duration_seconds_bucket{le="0.2",step="fetch"} 121.0
+worker_task_duration_seconds_bucket{le="0.5",step="fetch"} 121.0
+worker_task_duration_seconds_bucket{le="1.0",step="fetch"} 121.0
+worker_task_duration_seconds_bucket{le="2.0",step="fetch"} 121.0
+worker_task_duration_seconds_bucket{le="5.0",step="fetch"} 121.0
+worker_task_duration_seconds_bucket{le="10.0",step="fetch"} 121.0
+worker_task_duration_seconds_bucket{le="+Inf",step="fetch"} 121.0
+worker_task_duration_seconds_count{step="fetch"} 121.0
+worker_task_duration_seconds_sum{step="fetch"} 0.4660035999804677
+worker_task_duration_seconds_bucket{le="0.001",step="process"} 0.0
+worker_task_duration_seconds_bucket{le="0.002",step="process"} 0.0
+worker_task_duration_seconds_bucket{le="0.005",step="process"} 0.0
+worker_task_duration_seconds_bucket{le="0.01",step="process"} 0.0
+worker_task_duration_seconds_bucket{le="0.02",step="process"} 0.0
+worker_task_duration_seconds_bucket{le="0.05",step="process"} 56.0
+worker_task_duration_seconds_bucket{le="0.1",step="process"} 121.0
+worker_task_duration_seconds_bucket{le="0.2",step="process"} 121.0
+worker_task_duration_seconds_bucket{le="0.5",step="process"} 121.0
+worker_task_duration_seconds_bucket{le="1.0",step="process"} 121.0
+worker_task_duration_seconds_bucket{le="2.0",step="process"} 121.0
+worker_task_duration_seconds_bucket{le="5.0",step="process"} 121.0
+worker_task_duration_seconds_bucket{le="10.0",step="process"} 121.0
+worker_task_duration_seconds_bucket{le="+Inf",step="process"} 121.0
+worker_task_duration_seconds_count{step="process"} 121.0
+worker_task_duration_seconds_sum{step="process"} 5.9512339740140305
+worker_task_duration_seconds_bucket{le="0.001",step="store"} 0.0
+worker_task_duration_seconds_bucket{le="0.002",step="store"} 0.0
+worker_task_duration_seconds_bucket{le="0.005",step="store"} 109.0
+worker_task_duration_seconds_bucket{le="0.01",step="store"} 110.0
+worker_task_duration_seconds_bucket{le="0.02",step="store"} 117.0
+worker_task_duration_seconds_bucket{le="0.05",step="store"} 121.0
+worker_task_duration_seconds_bucket{le="0.1",step="store"} 121.0
+worker_task_duration_seconds_bucket{le="0.2",step="store"} 121.0
+worker_task_duration_seconds_bucket{le="0.5",step="store"} 121.0
+worker_task_duration_seconds_bucket{le="1.0",step="store"} 121.0
+worker_task_duration_seconds_bucket{le="2.0",step="store"} 121.0
+worker_task_duration_seconds_bucket{le="5.0",step="store"} 121.0
+worker_task_duration_seconds_bucket{le="10.0",step="store"} 121.0
+worker_task_duration_seconds_bucket{le="+Inf",step="store"} 121.0
+worker_task_duration_seconds_count{step="store"} 121.0
+worker_task_duration_seconds_sum{step="store"} 0.5600540279847337
+# HELP worker_task_duration_seconds_created Duration of a task step
+# TYPE worker_task_duration_seconds_created gauge
+worker_task_duration_seconds_created{step="claim"} 1.7966600897746937e+09
+worker_task_duration_seconds_created{step="fetch"} 1.7966600897747493e+09
+worker_task_duration_seconds_created{step="process"} 1.7966600897747808e+09
+worker_task_duration_seconds_created{step="store"} 1.796660089774807e+09
+# HELP worker_tasks_in_flight Tasks being processed now
+# TYPE worker_tasks_in_flight gauge
+worker_tasks_in_flight 0.0
+

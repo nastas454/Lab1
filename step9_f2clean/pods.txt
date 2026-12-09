@@ -1,0 +1,6 @@
+NAME                     READY   STATUS    RESTARTS   AGE     IP            NODE           NOMINATED NODE   READINESS GATES
+worker-c4d5478dc-dftb7   1/1     Running   0          3m28s   10.244.2.86   kind-worker2   <none>           <none>
+worker-c4d5478dc-pcz8q   1/1     Running   0          3m28s   10.244.1.65   kind-worker    <none>           <none>
+worker-c4d5478dc-q2nmg   1/1     Running   0          3m29s   10.244.1.63   kind-worker    <none>           <none>
+worker-c4d5478dc-stwvx   1/1     Running   0          3m29s   10.244.1.64   kind-worker    <none>           <none>
+worker-c4d5478dc-trdbx   1/1     Running   0          3m29s   10.244.2.85   kind-worker2   <none>           <none>

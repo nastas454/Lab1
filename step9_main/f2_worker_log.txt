@@ -1,0 +1,8 @@
+2026-12-08T23:29:01.795818438Z 2026-12-08 23:29:01,795 INFO worker worker-695c9d795c-7shcq: T_poll=50 мс, L=15 с, FAIL_RATE=0.15, q=[0.05; 0.95], захоплення=skip_locked, метрики на :8000
+2026-12-08T23:29:01.825000907Z 2026-12-08 23:29:01,824 WARNING lease спливла: task=139 token=2 attempts=2 -> queued
+2026-12-08T23:29:01.825054281Z 2026-12-08 23:29:01,824 WARNING lease спливла: task=146 token=1 attempts=1 -> queued
+2026-12-08T23:29:01.825110466Z 2026-12-08 23:29:01,824 WARNING lease спливла: task=158 token=1 attempts=1 -> queued
+2026-12-08T23:29:01.825166281Z 2026-12-08 23:29:01,824 WARNING lease спливла: task=164 token=1 attempts=1 -> queued
+2026-12-08T23:29:01.825182323Z 2026-12-08 23:29:01,825 WARNING lease спливла: task=174 token=1 attempts=1 -> queued
+2026-12-08T23:29:01.980107857Z 2026-12-08 23:29:01,979 INFO task=139 token=3 attempts=3 status=done fetch=6.4ms process=77.5ms store=64.2ms
+2026-12-08T23:29:02.512147220Z 2026-12-08 23:29:02,511 ERROR FAIL_RATE: task=176 token=1, аварійне завершення

@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+spec:
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+      - name: worker
+        image: lab-worker:latest
+        imagePullPolicy: Never
+        ports:
+        - name: metrics
+          containerPort: 8000
+        envFrom:
+        - secretRef:
+            name: db-secret
+        env:
+        - name: DB_HOST
+          value: "db"
+        - name: DB_PORT
+          value: "5432"
+        - name: WEB_URL
+          value: "http://web:8000"
+        - name: WORKER_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: LEASE_SECONDS
+          value: "15"
+        - name: POLL_INTERVAL_MS
+          value: "50"
+        - name: FAIL_RATE
+          value: "0"
+        - name: QUANTILE_LO
+          value: "0.05"
+        - name: QUANTILE_HI
+          value: "0.95"
+        - name: SLICE_SIZE
+          value: "256"
+        - name: METRICS_PORT
+          value: "8000"
+        resources:
+          requests:
+            cpu: 250m
+          limits:
+            cpu: 500m
+            memory: 512Mi
