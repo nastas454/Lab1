@@ -1,0 +1,6 @@
+NAME                      READY   STATUS             RESTARTS        AGE     IP            NODE           NOMINATED NODE   READINESS GATES
+worker-695c9d795c-6gkwz   0/1     CrashLoopBackOff   5 (2m55s ago)   6m39s   10.244.2.82   kind-worker2   <none>           <none>
+worker-695c9d795c-7shcq   0/1     Error              6 (3m13s ago)   6m38s   10.244.2.84   kind-worker2   <none>           <none>
+worker-695c9d795c-c7xrd   0/1     Error              6 (3m ago)      6m39s   10.244.1.62   kind-worker    <none>           <none>
+worker-695c9d795c-m2l6s   0/1     Error              6 (3m12s ago)   6m39s   10.244.1.61   kind-worker    <none>           <none>
+worker-695c9d795c-nwm8b   0/1     Error              6 (3m11s ago)   6m38s   10.244.2.83   kind-worker2   <none>           <none>

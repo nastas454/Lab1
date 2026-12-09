@@ -1,18 +1,21 @@
+import asyncio
+import os
+import random
+import socket
 import time
 from contextlib import asynccontextmanager
-from typing import Optional
+from typing import Literal, Optional
 from uuid import UUID
 from fastapi import FastAPI, Depends, HTTPException, Query, status, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, PlainTextResponse
 from prometheus_client import Counter, Histogram, Gauge, generate_latest, CONTENT_TYPE_LATEST
-from sqlalchemy import select, func
+from sqlalchemy import select, func, text
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.database import get_db, engine
-from app.models import DispensaryRecord
-from app.schemas import DispensaryCreate, DispensaryOut, DispensaryListOut
-import os
-import socket
+from app.database import get_db, engine, AsyncSessionLocal
+from app.models import DispensaryRecord, Task, TaskResult
+from app.schemas import (DispensaryCreate, DispensaryOut, DispensaryListOut,
+                         TaskOut, TaskListOut)
 
 POD_NAME = os.getenv("POD_NAME", socket.gethostname())
 
@@ -35,10 +38,38 @@ REQUESTS_IN_PROGRESS = Gauge(
     ["method"]
 )
 
+TASKS_QUEUED = Gauge("tasks_queued", "Number of tasks in status queued")
+TASKS_RUNNING = Gauge("tasks_running", "Number of tasks in status running")
+
+async def update_task_gauges():
+    while True:
+        try:
+            async with AsyncSessionLocal() as session:
+                rows = (await session.execute(
+                    select(Task.status, func.count())
+                    .where(Task.status.in_(["queued", "running"]))
+                    .group_by(Task.status)
+                )).all()
+            counts = dict(rows)
+            TASKS_QUEUED.set(counts.get("queued", 0))
+            TASKS_RUNNING.set(counts.get("running", 0))
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            pass
+        await asyncio.sleep(5)
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    gauge_task = asyncio.create_task(update_task_gauges())
     yield
+    gauge_task.cancel()
+    try:
+        await gauge_task
+    except asyncio.CancelledError:
+        pass
     await engine.dispose()
+
 app = FastAPI(lifespan=lifespan)
 
 @app.middleware("http")
@@ -136,3 +167,60 @@ async def delete_record(id: UUID, db: AsyncSession = Depends(get_db)):
     await db.delete(db_record)
     await db.commit()
     return None
+
+def _parse_task_id(raw: str) -> int:
+    try:
+        value = int(raw)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Not found")
+    if not 0 < value < 2 ** 63:
+        raise HTTPException(status_code=404, detail="Not found")
+    return value
+
+@app.post("/dispensary/{id}/tasks", response_model=TaskOut,
+          status_code=status.HTTP_202_ACCEPTED)
+async def create_task(id: UUID, db: AsyncSession = Depends(get_db)):
+    seed = random.randint(1, 2 ** 31 - 1)
+    row = (await db.execute(
+        text("""
+            INSERT INTO tasks (record_id, seed)
+            SELECT id, CAST(:seed AS INTEGER) FROM dispensary WHERE id = :id
+            RETURNING id, record_id, status, seed, attempts, max_attempts, token,
+                      lease_until, worker_id, created_at, started_at, finished_at
+        """),
+        {"seed": seed, "id": id},
+    )).mappings().first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Not found")
+    await db.commit()
+    return dict(row)
+
+@app.get("/tasks/{id}", response_model=TaskOut)
+async def get_task(id: str, db: AsyncSession = Depends(get_db)):
+    task_id = _parse_task_id(id)
+    row = (await db.execute(
+        select(Task, TaskResult.result)
+        .outerjoin(TaskResult, TaskResult.task_id == Task.id)
+        .where(Task.id == task_id)
+    )).first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Not found")
+    task, result = row
+    out = TaskOut.model_validate(task)
+    out.result = result
+    return out
+
+@app.get("/tasks", response_model=TaskListOut)
+async def list_tasks(
+        task_status: Optional[Literal["queued", "running", "done", "failed"]] = Query(
+            None, alias="status"),
+        limit: int = Query(50, ge=1, le=1000),
+        offset: int = Query(0, ge=0),
+        db: AsyncSession = Depends(get_db)
+):
+    query = select(Task)
+    if task_status:
+        query = query.where(Task.status == task_status)
+    total = await db.scalar(select(func.count()).select_from(query.subquery()))
+    result = await db.execute(query.order_by(Task.id).limit(limit).offset(offset))
+    return {"items": result.scalars().all(), "total": total}

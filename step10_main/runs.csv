@@ -1,0 +1,7 @@
+mode,rep,done,failed,results,multi_results,attempts_gt1,samples_running,samples_violation,max_same_record,X,sd_X,seconds_in_window,wall_s,timed_out
+skip_locked,1,2000,0,2000,0,0,1170,1070,5,82.90,4.74,21,25.6,False
+per_record,1,2000,0,2000,0,0,1311,0,1,75.79,4.90,24,28.4,False
+skip_locked,2,2000,0,2000,0,0,1186,1065,4,82.77,3.64,22,25.8,False
+per_record,2,2000,0,2000,0,0,1268,0,1,77.22,5.19,23,27.4,False
+skip_locked,3,2000,0,2000,0,0,1197,1110,4,82.09,6.15,22,26.1,False
+per_record,3,2000,0,2000,0,0,1322,0,1,74.00,6.42,25,28.5,False

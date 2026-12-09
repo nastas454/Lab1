@@ -1,11 +1,20 @@
-import time
+import argparse
 import asyncio
-import aiohttp
+import datetime
+import json
+import os
 import random
-import sys
+import time
 from collections import Counter
 
-URL_TEMPLATE = "http://127.0.0.1:8080/dispensary/{}"
+import aiohttp
+
+BASE_URL = "http://127.0.0.1:8080"
+URL_TEMPLATE = BASE_URL + "/dispensary/{}"
+URL_CREATE = BASE_URL + "/dispensary"
+URL_TASKS = BASE_URL + "/dispensary/{}/tasks"
+IDS_FILE = "ids.txt"
+POPULATE_COUNT = 100
 TIMEOUT = aiohttp.ClientTimeout(total=5.0)
 R = 5
 NUM_CONNECTIONS = 8 * R
@@ -250,6 +259,7 @@ async def run_profile(segments, valid_ids, csv_path=None):
 
 
 def build_profile(x1, xr, k):
+    """k * X(1) - рівень стрибка за варіантом; стрибок = min(k*X(1), 0.9*X(R))."""
     low = round(0.3 * x1)
     variant_level = k * x1
     cap = 0.9 * xr
@@ -267,25 +277,218 @@ def silence_winerror_10054(loop, context):
     loop.default_exception_handler(context)
 
 
+def build_payload(i):
+    today = datetime.date.today().isoformat()
+    return {
+        "patient_code": f"PAT-{i:04d}",
+        "accounting_group": f"Group {i % 3 + 1}",
+        "registration_date": today,
+        "periodicity_months": (i % 24) + 1,
+        "last_examination_date": today,
+    }
+
+
+async def populate(count=POPULATE_COUNT, path=IDS_FILE):
+    """Створює count записів і зберігає їхні id у файл (колишній populate.py)."""
+    sem = asyncio.Semaphore(10)
+    async with aiohttp.ClientSession(timeout=TIMEOUT) as session:
+        async def one(i):
+            async with sem:
+                try:
+                    async with session.post(URL_CREATE, json=build_payload(i)) as resp:
+                        if resp.status == 201:
+                            return (await resp.json())["id"]
+                        print(f"Помилка створення {i}: {resp.status} - {await resp.text()}")
+                except Exception as e:
+                    print(f"Помилка створення {i}: {e!r}")
+                return None
+
+        ids = [x for x in await asyncio.gather(*(one(i) for i in range(1, count + 1))) if x]
+    with open(path, "w") as f:
+        for uid in ids:
+            f.write(f"{uid}\n")
+    print(f"{len(ids)} записів створено, id збережено у {path}")
+    return ids
+
+
+async def ids_are_valid(ids):
+    """Перевіряє, що перший і останній записи з ids.txt існують у базі."""
+    async with aiohttp.ClientSession(timeout=TIMEOUT) as session:
+        for rid in (ids[0], ids[-1]):
+            try:
+                async with session.get(URL_TEMPLATE.format(rid)) as resp:
+                    if resp.status != 200:
+                        return False
+            except Exception:
+                return False
+    return True
+
+
+async def ensure_ids(force=False, path=IDS_FILE):
+    """Повертає список id записів; за потреби створює записи (populate)."""
+    if not force and os.path.exists(path):
+        with open(path) as f:
+            ids = [line.strip() for line in f if line.strip()]
+        if ids and await ids_are_valid(ids):
+            return ids
+        print(f"Записи з {path} відсутні в базі, створюю нові.")
+    elif not force:
+        print(f"Файл {path} не знайдено, створюю записи.")
+    return await populate(POPULATE_COUNT, path)
+
+
+def percentile(sorted_values, q):
+    return sorted_values[int(len(sorted_values) * q)] if sorted_values else 0
+
+
+async def run_create_tasks(record_ids, rate, total, ids_path, csv_path=None):
+    """Режим створення задач: POST /dispensary/{id}/tasks з інтенсивністю rate за секунду.
+
+    Надсилає рівно total запитів для випадкових записів зі списку record_ids,
+    id створених задач (відповідь 202) записує у ids_path. Модель зʼєднань
+    та сама, що в інших режимах: 8*R зʼєднань, нове після 100 запитів.
+    """
+    interval = 1.0 / rate
+    planned = total / rate
+    print(f"\n{'=' * 80}")
+    print(f"Створення задач: {total} шт. | Задана інтенсивність: {rate:g} за с | Тривалість: {planned:.1f} с")
+    print(f"{'=' * 80}")
+
+    queue = asyncio.Queue()
+    stop_event = asyncio.Event()
+    results = []
+
+    async def worker():
+        while not stop_event.is_set():
+            connector = aiohttp.TCPConnector(limit=1)
+            async with aiohttp.ClientSession(connector=connector, timeout=TIMEOUT) as session:
+                done = 0
+                while done < REQUESTS_PER_CONNECTION and not stop_event.is_set():
+                    try:
+                        expected_start = await asyncio.wait_for(queue.get(), timeout=0.1)
+                    except asyncio.TimeoutError:
+                        continue
+                    record_id = random.choice(record_ids)
+                    actual_start = time.time()
+                    status = 0
+                    task_id = None
+                    try:
+                        async with session.post(URL_TASKS.format(record_id)) as response:
+                            body = await response.read()
+                            status = response.status
+                            if status == 202:
+                                task_id = json.loads(body)["id"]
+                    except asyncio.TimeoutError:
+                        status = 408
+                    except Exception:
+                        status = 0
+                    results.append((expected_start, actual_start, time.time(), status, task_id))
+                    done += 1
+
+    workers = [asyncio.create_task(worker()) for _ in range(NUM_CONNECTIONS)]
+    base_time = time.time()
+    print(f"Початок створення (unix, для вікна Prometheus): {base_time:.3f}")
+
+    for i in range(total):
+        expected_start = base_time + i * interval
+        now = time.time()
+        if expected_start > now:
+            await asyncio.sleep(expected_start - now)
+        queue.put_nowait(expected_start)
+
+    deadline = time.time() + TIMEOUT.total + 1
+    while len(results) < total and time.time() < deadline:
+        await asyncio.sleep(0.05)
+
+    stop_event.set()
+    for w in workers:
+        w.cancel()
+    await asyncio.gather(*workers, return_exceptions=True)
+
+    n_sec = max(int(planned + 0.999), int(max((r[2] for r in results), default=base_time) - base_time) + 1)
+    stats = {i: {"sent": 0, "ok": 0, "bad": 0, "err": 0, "lat": []} for i in range(n_sec)}
+    for expected_start, actual_start, actual_end, status, _ in results:
+        ss = int(actual_start - base_time)
+        sc = int(actual_end - base_time)
+        if 0 <= ss < n_sec:
+            stats[ss]["sent"] += 1
+        if 0 <= sc < n_sec:
+            if status == 202:
+                stats[sc]["ok"] += 1
+                stats[sc]["lat"].append((actual_end - expected_start) * 1000)
+            elif status == 0:
+                stats[sc]["err"] += 1
+            else:
+                stats[sc]["bad"] += 1
+
+    print("Секунда | Задано | Відправлено | Створено(202) | Не 202 | Помилки з'єдн. | p50 (ms) | p95 (ms) | p99 (ms)")
+    rows = []
+    for sec in range(n_sec):
+        st = stats[sec]
+        lats = sorted(st["lat"])
+        expected = min(rate, max(0.0, total - sec * rate))
+        row = (sec + 1, expected, st["sent"], st["ok"], st["bad"], st["err"],
+               percentile(lats, 0.50), percentile(lats, 0.95), percentile(lats, 0.99))
+        rows.append(row)
+        print(f"{row[0]:7d} | {row[1]:6.0f} | {row[2]:11d} | {row[3]:13d} | {row[4]:6d} | {row[5]:14d} | "
+              f"{row[6]:8.1f} | {row[7]:8.1f} | {row[8]:8.1f}")
+
+    created = sorted((r for r in results if r[3] == 202), key=lambda r: r[1])
+    with open(ids_path, "w") as f:
+        for r in created:
+            f.write(f"{r[4]}\n")
+    non_ok = sum(1 for r in results if r[3] != 202)
+    print(f"\nНадіслано {len(results)} з {total}; створено задач (202): {len(created)}; "
+          f"інших відповідей і помилок: {non_ok}")
+    print(f"Ідентифікатори створених задач збережено у {ids_path}")
+
+    if csv_path:
+        with open(csv_path, "w", encoding="utf-8") as f:
+            f.write("unix_start,sec,expected,sent,created_202,non_202,conn_err,p50_ms,p95_ms,p99_ms\n")
+            for x in rows:
+                f.write(f"{base_time:.3f},{x[0]},{x[1]:.0f},{x[2]},{x[3]},{x[4]},{x[5]},"
+                        f"{x[6]:.1f},{x[7]:.1f},{x[8]:.1f}\n")
+        print(f"CSV збережено: {csv_path}")
+    return created
+
+
 async def main():
-    import argparse
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--profile", action="store_true", help="виконати профіль кроку 10 замість ступінчастого прогону")
+    ap = argparse.ArgumentParser(description="Генератор навантаження: записи, сходинки, профіль, створення задач")
+    ap.add_argument("--populate", action="store_true",
+                    help="створити 100 записів, записати id у ids.txt і вийти")
+    ap.add_argument("--tasks", action="store_true",
+                    help="режим створення задач POST /dispensary/{id}/tasks (ЛР4)")
+    ap.add_argument("--rate", type=float, help="інтенсивність створення задач, за секунду")
+    ap.add_argument("--count", type=int, help="кількість задач (інакше rate * duration)")
+    ap.add_argument("--duration", type=int, help="тривалість створення задач, с")
+    ap.add_argument("--ids-out", default="task_ids.txt", help="файл для id створених задач")
+    ap.add_argument("--profile", action="store_true", help="виконати профіль кроку 10 ЛР3 замість ступінчастого прогону")
     ap.add_argument("--x1", type=float, help="X(1) з кроку 7, RPS")
     ap.add_argument("--xr", type=float, help="X(R) з кроку 7, RPS")
     ap.add_argument("--k", type=float, default=2.0, help="множник рівня за варіантом (варіант 17: 2 · X(1))")
-    ap.add_argument("--csv", default="profile_run.csv")
+    ap.add_argument("--csv", default=None, help="CSV з посекундними даними (профіль: profile_run.csv)")
     ap.add_argument("--no-warmup", action="store_true", help="без прогріву 100 RPS (для прогону з HPA)")
     args = ap.parse_args()
 
     loop = asyncio.get_running_loop()
     loop.set_exception_handler(silence_winerror_10054)
 
-    try:
-        with open("ids.txt", "r") as f:
-            valid_ids = [line.strip() for line in f if line.strip()]
-    except FileNotFoundError:
-        print("Файл ids.txt не знайдено. Спочатку запустіть populate.py")
+    if args.populate:
+        await populate()
+        return
+
+    valid_ids = await ensure_ids()
+    if not valid_ids:
+        print("Не вдалося отримати id записів. Чи запущено сервіс на", BASE_URL, "?")
+        return
+
+    if args.tasks:
+        if not args.rate or not (args.count or args.duration):
+            print("Для --tasks потрібні --rate і --count або --duration.")
+            return
+        total = args.count if args.count else int(round(args.rate * args.duration))
+        await run_create_tasks(valid_ids, args.rate, total, args.ids_out, args.csv)
+        await asyncio.sleep(0.250)
         return
 
     if not (args.profile and args.no_warmup):
@@ -297,7 +500,7 @@ async def main():
             return
         if not args.no_warmup:
             await asyncio.sleep(5)
-        await run_profile(build_profile(args.x1, args.xr, args.k), valid_ids, args.csv)
+        await run_profile(build_profile(args.x1, args.xr, args.k), valid_ids, args.csv or "profile_run.csv")
         await asyncio.sleep(0.250)
         return
 
@@ -328,8 +531,6 @@ async def main():
 
 
 if __name__ == "__main__":
-    if sys.platform == 'win32':
-        asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
     try:
         asyncio.run(main())
     except KeyboardInterrupt:

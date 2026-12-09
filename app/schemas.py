@@ -1,7 +1,7 @@
-from pydantic import BaseModel, Field
-from datetime import date
-from typing import List
+from datetime import date, datetime
+from typing import Any, List, Optional
 from uuid import UUID
+from pydantic import BaseModel, ConfigDict, Field
 
 class DispensaryBase(BaseModel):
     patient_code: str
@@ -21,4 +21,25 @@ class DispensaryOut(DispensaryBase):
 
 class DispensaryListOut(BaseModel):
     items: List[DispensaryOut]
+    total: int
+
+class TaskOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    record_id: UUID
+    status: str
+    seed: int
+    attempts: int
+    max_attempts: int
+    token: int
+    lease_until: Optional[datetime] = None
+    worker_id: Optional[str] = None
+    created_at: datetime
+    started_at: Optional[datetime] = None
+    finished_at: Optional[datetime] = None
+    result: Optional[dict[str, Any]] = None
+
+class TaskListOut(BaseModel):
+    items: List[TaskOut]
     total: int
